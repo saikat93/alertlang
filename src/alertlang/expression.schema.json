@@ -1,0 +1,128 @@
+{
+  "$defs": {
+    "Comparison": {
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "enum": [
+            "threshold",
+            "percentage_change"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "operator": {
+          "enum": [
+            "gt",
+            "gte",
+            "lt",
+            "lte",
+            "eq"
+          ],
+          "title": "Operator",
+          "type": "string"
+        },
+        "value": {
+          "pattern": "^-?[0-9]{1,20}(\\.[0-9]{1,12})?$",
+          "title": "Value",
+          "type": "string"
+        }
+      },
+      "required": [
+        "kind",
+        "operator",
+        "value"
+      ],
+      "title": "Comparison",
+      "type": "object"
+    },
+    "Window": {
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "enum": [
+            "rolling",
+            "today",
+            "previous_day",
+            "instant"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "seconds": {
+          "anyOf": [
+            {
+              "maximum": 604800,
+              "minimum": 60,
+              "multipleOf": 60,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Seconds"
+        }
+      },
+      "required": [
+        "kind"
+      ],
+      "title": "Window",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": {
+      "const": 1,
+      "title": "Schema Version",
+      "type": "integer"
+    },
+    "metric": {
+      "pattern": "^[a-z][a-z0-9_]{0,79}$",
+      "title": "Metric",
+      "type": "string"
+    },
+    "metric_version": {
+      "minimum": 1,
+      "title": "Metric Version",
+      "type": "integer"
+    },
+    "filters": {
+      "maxProperties": 16,
+      "patternProperties": {
+        "^[a-z][a-z0-9_]{0,79}$": {
+          "maxLength": 150,
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "title": "Filters",
+      "type": "object"
+    },
+    "window": {
+      "$ref": "#/$defs/Window"
+    },
+    "comparison": {
+      "$ref": "#/$defs/Comparison"
+    },
+    "unit": {
+      "maxLength": 40,
+      "minLength": 1,
+      "title": "Unit",
+      "type": "string"
+    }
+  },
+  "required": [
+    "schema_version",
+    "metric",
+    "metric_version",
+    "filters",
+    "window",
+    "comparison",
+    "unit"
+  ],
+  "title": "Expression",
+  "type": "object"
+}

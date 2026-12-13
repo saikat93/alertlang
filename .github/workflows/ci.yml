@@ -1,0 +1,36 @@
+name: tests
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ["3.11", "3.12", "3.13", "3.14"]
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: ci-only
+        ports: ["5432:5432"]
+        options: --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 3s --health-retries 10
+    env:
+      ALERTLANG_TEST_DSN: postgresql://postgres:ci-only@127.0.0.1:5432/postgres
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+      - run: python -m pip install -e ".[dev,openai,postgres,telemetry]"
+      - run: python -m pytest -q
+      - run: python -m alertlang.demo && python -m examples.stock
+      - run: python -m ruff check . && python -m mypy src
+      - run: python -m build && python -m twine check dist/*
+      - name: Install the wheel with only base dependencies
+        run: |
+          python -m venv /tmp/isolated
+          /tmp/isolated/bin/python -m pip install dist/*.whl
+          cd /tmp
+          /tmp/isolated/bin/python -m alertlang.demo

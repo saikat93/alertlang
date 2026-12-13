@@ -1,0 +1,12 @@
+.venv*/
+.pgdir
+.env*
+__pycache__/
+*.pyc
+.*_cache/
+.hypothesis/
+dist/
+build/
+*.egg-info/
+.DS_Store
+.coverage

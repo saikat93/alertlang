@@ -1,0 +1,45 @@
+[build-system]
+requires = ["hatchling>=1.27"]
+build-backend = "hatchling.build"
+
+[project]
+name = "alertlang"
+version = "0.1.0a1"
+description = "Turn plain English into reviewable alert rules for your own metrics."
+requires-python = ">=3.11"
+readme = "README.md"
+authors = [{name="Saikat Das"}]
+license = "Apache-2.0"
+license-files = ["LICENSE"]
+dependencies = ["pydantic>=2.10,<3", "tzdata>=2024.1"]
+classifiers = ["Development Status :: 3 - Alpha", "Typing :: Typed"]
+
+[project.optional-dependencies]
+postgres = ["psycopg[binary,pool]>=3.2,<4"]
+openai = ["httpx>=0.27,<1"]
+telemetry = ["prometheus-client>=0.21"]
+dev = ["pytest>=8", "pytest-asyncio>=0.25", "hypothesis", "mypy>=1.14", "ruff", "build", "twine>=6"]
+
+[project.scripts]
+alertlang-worker = "alertlang.workers:main"
+
+[project.urls]
+Source = "https://github.com/saikat93/alertlang"
+Issues = "https://github.com/saikat93/alertlang/issues"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/alertlang"]
+[tool.hatch.build.targets.sdist]
+include = ["/src", "/tests", "/examples", "/docs", "/benchmarks", "/CHANGELOG.md", "/SECURITY.md", "/CONTRIBUTING.md"]
+[tool.mypy]
+strict = true
+python_version = "3.11"
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+testpaths = ["tests"]
+[tool.ruff]
+target-version = "py311"
+line-length = 100
+[tool.ruff.lint]
+select = ["E4","E7","E9","F","I","UP"]
