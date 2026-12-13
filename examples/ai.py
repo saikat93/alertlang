@@ -21,9 +21,7 @@ async def main():
         " ".join(sys.argv[1:])
         or "Alert me if today's spend is up over 20% compared with yesterday at this time"
     )
-    result = await engine.draft(
-        text, scope=Scope(tenant_id="example", actor_id="admin"), timezone="Asia/Kolkata"
-    )
+    result = await engine.draft(text, scope=Scope(actor_id="admin"), timezone="Asia/Kolkata")
     print(result.preview or result.question)
 
 

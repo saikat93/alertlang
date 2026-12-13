@@ -21,8 +21,13 @@ class Model(BaseModel):
 
 
 class Scope(Model):
-    tenant_id: Identifier
     actor_id: Identifier
+    tenant_id: Identifier | None = None
+
+    @property
+    def storage_tenant(self) -> str:
+        """An empty internal namespace is disjoint from every valid named tenant."""
+        return self.tenant_id if self.tenant_id is not None else ""
 
 
 class Window(Model):

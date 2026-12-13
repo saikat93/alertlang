@@ -32,17 +32,20 @@ import asyncio
 from decimal import Decimal
 from alertlang import AlertEngine, EnglishCompiler, Metric, Reading, Scope
 
+
 async def inventory(scope, requests):
     # Replace 7 with your tenant-scoped stock lookup at each requested time.
     return {r.id: Reading(value=Decimal("7"), as_of=r.end) for r in requests}
 
+
 async def notify(event):
     print(event.kind, event.metric, event.value, event.unit)
+
 
 async def main():
     engine = AlertEngine(compiler=EnglishCompiler())
     engine.register(Metric("stock", "Available inventory", "gauge", "items", inventory))
-    scope = Scope(tenant_id="shop", actor_id="owner")
+    scope = Scope(actor_id="owner")
     draft = await engine.draft("Alert me when stock is below 10", scope=scope)
     if draft.needs_clarification:
         print(draft.question)
@@ -51,16 +54,21 @@ async def main():
     if input("Activate this alert? [y/N] ").strip().lower() != "y":
         return
     await engine.confirm(
-        scope=scope, token=draft.confirmation_token,
-        destination_id="console", idempotency_key="stock-1",
+        scope=scope,
+        token=draft.confirmation_token,
+        destination_id="console",
+        idempotency_key="stock-1",
     )
     await engine.evaluate_due(worker_id="local")
     await engine.dispatch_pending(send=notify)
+
 
 asyncio.run(main())
 ```
 
 The example runs one check and prints `opening stock 7 items`. In-memory rules disappear when the process exits. For ongoing monitoring use [PostgreSQL and configurable workers](docs/workers.md) or invoke the two async methods from your own scheduler.
+
+**Tenant IDs are optional.** Use `Scope(actor_id="owner")` for a single organization or personal project. In a multi-tenant application, use `Scope(actor_id="owner", tenant_id="shop")`. An omitted tenant has its own isolated namespace and never means all tenants.
 
 ## Choose how users create rules
 

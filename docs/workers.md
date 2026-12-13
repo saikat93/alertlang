@@ -29,10 +29,19 @@ An importable, trusted `module:function` receives the open PostgreSQL store. Ret
 from alertlang import AlertEngine, Metric
 from myapp import permissions, transactions, messaging
 
+
 def build(store):
     engine = AlertEngine(store=store, authorize=permissions.check, production=True)
-    engine.register(Metric("failed_orders", "Order failures", "count",
-                           "orders", transactions.failures, batch_size=50))
+    engine.register(
+        Metric(
+            "failed_orders",
+            "Order failures",
+            "count",
+            "orders",
+            transactions.failures,
+            batch_size=50,
+        )
+    )
     return engine, messaging.deliver
 ```
 
@@ -61,11 +70,20 @@ def build(store):
 ```python
 from alertlang.workers import WorkerConfig, run_workers
 
+
 async def serve(engine, sender, shutdown_event):
-    config = WorkerConfig(workers=4, role="both", poll_seconds=2,
-                          eval_batch=20, delivery_batch=10, tenant_batch=10,
-                          concurrency=12, provider_concurrency=4,
-                          timeout=3, lease_seconds=120)
+    config = WorkerConfig(
+        workers=4,
+        role="both",
+        poll_seconds=2,
+        eval_batch=20,
+        delivery_batch=10,
+        tenant_batch=10,
+        concurrency=12,
+        provider_concurrency=4,
+        timeout=3,
+        lease_seconds=120,
+    )
     await run_workers(engine, config, send=sender, stop=shutdown_event)
 ```
 

@@ -249,7 +249,7 @@ class Runtime:
         baseline: Decimal | None,
         now: int,
     ) -> None:
-        key = (rule.scope.tenant_id, rule.id, rule.revision)
+        key = (rule.scope.storage_tenant, rule.id, rule.revision)
         state = (
             await tx.query("SELECT * FROM al_state WHERE tenant=? AND id=? AND revision=?", *key)
         )[0]

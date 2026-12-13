@@ -35,7 +35,7 @@ async def main() -> None:
     store = MemoryStore(clock)
     compiler = FixtureCompiler({PROMPT: Proposal(status="draft", expression=EXAMPLE)})
     engine = AlertEngine(store=store, compiler=compiler)
-    scope = Scope(tenant_id="demo", actor_id="alice")
+    scope = Scope(actor_id="alice")
     sender = Recorder()
 
     async def read(scope: Scope, requests: list[Request]) -> dict[str, Reading]:

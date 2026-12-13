@@ -41,7 +41,7 @@ def identifier(value: str) -> str:
 async def audit(tx: Tx, rule: Rule, operation: str) -> None:
     await tx.query(
         "INSERT INTO al_audit VALUES(?,?,?,?,?,?)",
-        rule.scope.tenant_id,
+        rule.scope.storage_tenant,
         rule.scope.actor_id,
         rule.id,
         rule.revision,
@@ -55,7 +55,7 @@ async def current(tx: Tx, scope: Scope, rid: str, lock: bool = False) -> Rule:
         """SELECT v.body,r.status FROM al_rules r JOIN al_revisions v USING(tenant,id,revision)
         WHERE r.tenant=? AND r.actor=? AND r.id=?"""
         + (tx.lock if lock else ""),
-        scope.tenant_id,
+        scope.storage_tenant,
         scope.actor_id,
         rid,
     )
@@ -197,7 +197,7 @@ class AlertEngine(Runtime):
             token = nonce + "." + digest(body)
             await tx.query(
                 "INSERT INTO al_drafts(tenant,actor,token,digest,plan,expires) VALUES(?,?,?,?,?,?)",
-                scope.tenant_id,
+                scope.storage_tenant,
                 scope.actor_id,
                 digest(token),
                 digest(body),
@@ -210,7 +210,7 @@ class AlertEngine(Runtime):
     async def confirm(
         self, *, token: str, scope: Scope, destination_id: str, idempotency_key: str
     ) -> Rule:
-        tenant, actor = scope.tenant_id, scope.actor_id
+        tenant, actor = scope.storage_tenant, scope.actor_id
         identifier(destination_id)
         identifier(idempotency_key)
         async with self.store.tx() as tx:
@@ -302,7 +302,7 @@ class AlertEngine(Runtime):
     async def cancel(tx: Tx, rule: Rule) -> None:
         await tx.query(
             "UPDATE al_outbox SET status='cancelled',generation=generation+1 WHERE tenant=? AND id=? AND status IN ('pending','review')",
-            rule.scope.tenant_id,
+            rule.scope.storage_tenant,
             rule.id,
         )
 
@@ -312,7 +312,7 @@ class AlertEngine(Runtime):
             rows = await tx.query(
                 """SELECT v.body,r.status FROM al_rules r JOIN al_revisions v USING(tenant,id,revision)
                 WHERE r.tenant=? AND r.actor=? AND r.status!='deleted' AND r.id>? ORDER BY r.id LIMIT ?""",
-                scope.tenant_id,
+                scope.storage_tenant,
                 scope.actor_id,
                 after,
                 self.bound(limit),
@@ -333,7 +333,7 @@ class AlertEngine(Runtime):
                 "UPDATE al_rules SET status=?,expiry=0,owner=NULL,generation=generation+1,due=? WHERE tenant=? AND id=?",
                 status,
                 await tx.now(),
-                scope.tenant_id,
+                scope.storage_tenant,
                 rid,
             )
             if status != "active":
@@ -341,7 +341,7 @@ class AlertEngine(Runtime):
             else:
                 await tx.query(
                     "UPDATE al_state SET incident=NULL,last_notice=NULL WHERE tenant=? AND id=? AND revision=?",
-                    scope.tenant_id,
+                    scope.storage_tenant,
                     rid,
                     rule.revision,
                 )
@@ -361,8 +361,8 @@ class AlertEngine(Runtime):
             rule = await current(tx, scope, rule_id)
             self.require(self.access(rule, "history"))
             return await tx.query(
-                "SELECT * FROM al_evaluations WHERE tenant=? AND id=? AND revision=? ORDER BY slot DESC LIMIT ?",
-                scope.tenant_id,
+                "SELECT id,revision,slot,outcome,observed,baseline,skipped,completed FROM al_evaluations WHERE tenant=? AND id=? AND revision=? ORDER BY slot DESC LIMIT ?",
+                scope.storage_tenant,
                 rule_id,
                 rule.revision,
                 self.bound(limit),
@@ -374,7 +374,7 @@ class AlertEngine(Runtime):
             self.require(self.access(rule, "review"))
             return await tx.query(
                 "SELECT event_id,attempts,slot FROM al_outbox WHERE tenant=? AND id=? AND status='review' ORDER BY slot LIMIT 100",
-                scope.tenant_id,
+                scope.storage_tenant,
                 rule_id,
             )
 
@@ -386,7 +386,7 @@ class AlertEngine(Runtime):
                 """UPDATE al_outbox SET status='pending',due=?,expiry=0,attempts=0,generation=generation+1
                 WHERE tenant=? AND id=? AND revision=? AND event_id=? AND status='review' RETURNING event_id""",
                 await tx.now(),
-                scope.tenant_id,
+                scope.storage_tenant,
                 rule_id,
                 rule.revision,
                 event_id,

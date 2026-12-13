@@ -337,3 +337,60 @@ async def test_postgres_competing_workers():
             await engines[0].delete(scope, r.id)
     finally:
         await store.close()
+
+
+@pytest.mark.parametrize("postgres", [False, True])
+async def test_optional_tenant(postgres):
+    if postgres and not os.getenv("ALERTLANG_TEST_DSN"):
+        pytest.skip("needs a disposable PostgreSQL database")
+    if postgres:
+        store = PostgresStore(os.environ["ALERTLANG_TEST_DSN"], local=True)
+        await store.open()
+        await store.migrate()
+    else:
+        store = MemoryStore(FakeClock())
+    try:
+        actor = uuid4().hex
+        simple = Scope(actor_id=actor)
+        explicit = Scope(actor_id=actor, tenant_id="default")
+        assert simple.tenant_id is None
+        with pytest.raises(ValueError):
+            Scope(actor_id=actor, tenant_id="")
+        source = Source()
+        engine = AlertEngine(store=store, authorize=lambda access: True, spread=False)
+        engine.register(Metric("failed_orders", "Failures", "count", "orders", source.read))
+        draft = await engine.draft_json(EXAMPLE, scope=simple)
+        with pytest.raises(PermissionError):
+            await engine.confirm(
+                token=draft.confirmation_token,
+                scope=explicit,
+                destination_id="console",
+                idempotency_key="same",
+            )
+        first = await engine.confirm(
+            token=draft.confirmation_token,
+            scope=simple,
+            destination_id="console",
+            idempotency_key="same",
+        )
+        second = await create(engine, explicit)
+        assert await engine.list_rules(simple) == [first]
+        assert await engine.list_rules(explicit) == [second]
+        with pytest.raises(LookupError):
+            await engine.pause(simple, second.id)
+        await engine.evaluate_due(worker_id="isolated")
+        send = Recorder()
+        await engine.dispatch_pending(send=send)
+        assert {event.scope for event in send.events if event.scope.actor_id == actor} == {
+            simple,
+            explicit,
+        }
+        assert {scope for scope, n in source.calls if scope.actor_id == actor} == {simple, explicit}
+        assert len(await engine.history(simple, first.id)) == 1
+        await engine.delete(simple, first.id)
+        await engine.delete(explicit, second.id)
+    finally:
+        if postgres:
+            await store.close()
+        else:
+            store.close()

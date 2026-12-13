@@ -18,7 +18,7 @@ async def send(event):
 async def main():
     engine = AlertEngine(compiler=EnglishCompiler())
     engine.register(Metric("stock", "Available inventory", "gauge", "items", inventory))
-    scope = Scope(tenant_id="shop", actor_id="owner")
+    scope = Scope(actor_id="owner")
     draft = await engine.draft("Alert me when stock is below 10", scope=scope)
     print(draft.preview)
     # In a real app, wait for the authenticated user to approve this preview.

@@ -1,5 +1,11 @@
 # Integrating AlertLang
 
+## Choose a scope
+
+Use `Scope(actor_id="owner")` for a personal or single-tenant application. Your callbacks receive `scope.tenant_id is None`. Use `Scope(tenant_id="shop", actor_id="owner")` for a named tenant. Both paths support the same workers, storage, confirmation and delivery APIs. The unnamed scope cannot see or modify rules under any named tenant, including a tenant called `default`. Empty tenant strings are invalid.
+
+For a multi-tenant product reject missing tenant identities at your authentication boundary. Never interpret a missing tenant as permission to query all tenant data. Keep the actor ID stable across requests.
+
 ## Register metrics
 
 Create a `Metric(name, description, kind, unit, read_many)`. Optional fields include `version`, `dimensions`, `windows`, `freshness` in seconds and `batch_size`. Use stable lowercase names and increment the version when semantics change. Keep old readers available until affected users approve new rules.
@@ -18,13 +24,19 @@ Register one or more metrics and supply `EnglishCompiler`, `OpenAICompiler`, you
 ```python
 from alertlang import Policy
 
-draft = await engine.draft_json({
-    "schema_version": 1, "metric": "spend", "metric_version": 1,
-    "unit": "USD", "filters": {},
-    "window": {"kind": "today"},
-    "comparison": {"kind": "percentage_change", "operator": "gt", "value": "20"}
-}, scope=scope, policy=Policy(timezone="Asia/Kolkata", cadence=300,
-                              recovery=True, reminder=3600))
+draft = await engine.draft_json(
+    {
+        "schema_version": 1,
+        "metric": "spend",
+        "metric_version": 1,
+        "unit": "USD",
+        "filters": {},
+        "window": {"kind": "today"},
+        "comparison": {"kind": "percentage_change", "operator": "gt", "value": "20"},
+    },
+    scope=scope,
+    policy=Policy(timezone="Asia/Kolkata", cadence=300, recovery=True, reminder=3600),
+)
 ```
 
 Register a `spend` sum in USD first. This example compares today's spend with yesterday up to the same local time. A positive baseline of 100 with current spend 120 does not exceed 20%. A current value of 121 does. A nonpositive baseline returns unknown.
@@ -34,7 +46,7 @@ Register a `spend` sum in USD first. This example compares today's spend with ye
 - `instant` supports thresholds on gauges. Supported operators are `gt`, `gte`, `lt`, `lte`, `eq`. Use strings for decimal thresholds. Keep the base metric unit even for a signed percentage change.
 - Compound expressions and arbitrary code are unsupported. For unclear or unsupported requests, display `draft.question`. Treat all generated text as untrusted. Have users check the metric, thresholds, time range and destination. Schema validation cannot guarantee correct interpretation.
 
-The host supplies the authenticated tenant and actor on each request. Bind the confirmation request to the same session. Tokens expire after 15 minutes and are single use. A repeated confirmation with the same token, destination and idempotency key returns the saved result. Use a unique request ID for each new approval. Store a reference to an approved destination rather than credentials.
+The host supplies the authenticated actor and optional tenant on each request. Bind the confirmation request to the same session. Tokens expire after 15 minutes and are single use. A repeated confirmation with the same token, destination and idempotency key returns the saved result. Use a unique request ID for each new approval. Store a reference to an approved destination rather than credentials.
 
 ## Manage rules
 

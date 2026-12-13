@@ -7,7 +7,7 @@ from uuid import uuid4
 from alertlang import AlertEngine, EnglishCompiler, Metric, PostgresStore, Scope
 from examples.stock import inventory, send
 
-SCOPE = Scope(tenant_id="shop", actor_id="owner")
+SCOPE = Scope(actor_id="owner")
 
 
 def build(store):
